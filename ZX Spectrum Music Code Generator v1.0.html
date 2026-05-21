@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZX Spectrum Music Code Generator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+  :root {
+    --bg:#f5f5f0; --panel:#e8e8e2; --panel2:#ddddd6;
+    --border:#b0b0a0; --bd:#888880;
+    --ink:#1a1a14; --dim:#666660;
+    --red:#cc2200; --blue:#003399; --amber:#cc7700;
+    --stave:#fafaf6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:'Share Tech Mono',monospace;
+    height:100vh;display:flex;flex-direction:column;overflow:hidden;user-select:none;}
+
+  header{display:flex;align-items:center;justify-content:space-between;
+    padding:5px 14px;border-bottom:2px solid var(--ink);background:var(--ink);flex-shrink:0;}
+  header h1{font-family:'VT323',monospace;font-size:22px;color:#f5f5f0;letter-spacing:2px;}
+  header .sub{font-size:9px;color:#aaa;margin-top:-2px;}
+  header .hint{font-size:9px;color:#aaa;text-align:right;line-height:1.5;}
+
+  #toolbar{display:flex;align-items:center;gap:4px;padding:4px 8px;
+    border-bottom:1px solid var(--bd);background:var(--panel);flex-wrap:wrap;flex-shrink:0;}
+  .tbg{display:flex;align-items:center;gap:2px;border-right:1px solid var(--border);
+    padding-right:6px;margin-right:2px;}
+  .tbg:last-child{border-right:none;}
+  .tbl{font-size:8px;color:var(--dim);margin-right:2px;white-space:nowrap;letter-spacing:.5px;}
+
+  button{background:var(--bg);border:1px solid var(--bd);color:var(--ink);
+    font-family:'Share Tech Mono',monospace;font-size:11px;padding:2px 7px;
+    cursor:pointer;transition:all .08s;white-space:nowrap;border-radius:1px;}
+  button:hover{background:var(--panel2);border-color:var(--ink);}
+  button.active{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:bold;}
+  button:disabled{opacity:.35;cursor:default;}
+  .db{font-size:15px;padding:1px 5px;min-width:26px;text-align:center;}
+  .tb{font-size:12px;padding:2px 9px;}
+  #bp{border-color:var(--blue);color:var(--blue);}
+  #bp:hover{background:#e8eeff;}
+  #bp.active{background:var(--blue);color:white;border-color:var(--blue);}
+  #bs{border-color:var(--red);color:var(--red);}
+  #bs:hover{background:#ffeeee;}
+  #br{border-color:var(--amber);color:var(--amber);}
+  #br:hover{background:#fff5e0;}
+  #mode-rest.active{background:var(--amber);color:white;border-color:var(--amber);}
+  #mode-perc.active{background:#226622;color:white;border-color:#226622;}
+  #mode-perc{border-color:#226622;color:#226622;}
+  #mode-perc:hover{background:#eeffee;}
+  #mode-sel{border-color:#660066;color:#660066;}
+  #mode-sel:hover{background:#ffeeff;}
+  #mode-sel.active{background:#660066;color:white;border-color:#660066;}
+  #cv.sel{cursor:crosshair;}
+  #rband{position:absolute;pointer-events:none;border:1.5px dashed #660066;background:rgba(102,0,102,.07);display:none;}
+
+  #main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0;}
+
+  #sc{flex:1;overflow:hidden;position:relative;background:var(--stave);min-height:0;}
+  #ss{overflow-x:auto;overflow-y:hidden;height:100%;
+    scrollbar-color:var(--bd) var(--stave);scrollbar-width:thin;}
+  #cv{display:block;cursor:crosshair;}
+  #cv.drag{cursor:ns-resize;}
+
+  #pc{flex-shrink:0;background:var(--panel);border-top:1px solid var(--bd);
+    border-bottom:1px solid var(--bd);overflow:hidden;}
+  #pk{display:block;cursor:pointer;width:100%;}
+
+  #op{flex-shrink:0;background:var(--panel);border-top:1px solid var(--bd);
+    display:flex;flex-direction:column;max-height:0;overflow:hidden;transition:max-height .2s;}
+  #op.open{max-height:160px;}
+  #oh{display:flex;align-items:center;gap:8px;padding:3px 10px;
+    border-bottom:1px solid var(--border);flex-shrink:0;}
+  #oh span{font-size:10px;color:var(--dim);}
+  #oc{flex:1;overflow-y:auto;padding:5px 10px;font-size:11px;line-height:1.6;
+    color:var(--ink);white-space:pre;scrollbar-color:var(--border) var(--panel);scrollbar-width:thin;}
+
+  #xd{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);
+    z-index:100;align-items:center;justify-content:center;}
+  #xd.open{display:flex;}
+  #xb{background:var(--bg);border:2px solid var(--ink);padding:20px 24px;
+    min-width:320px;box-shadow:4px 4px 0 var(--ink);}
+  #xb h2{font-family:'VT323',monospace;font-size:20px;margin-bottom:14px;
+    color:var(--ink);border-bottom:1px solid var(--bd);padding-bottom:6px;}
+  .fi{margin-bottom:10px;}
+  .fi label{display:block;font-size:10px;color:var(--dim);margin-bottom:3px;}
+  .fi input,.fi select{background:white;border:1px solid var(--bd);color:var(--ink);
+    font-family:'Share Tech Mono',monospace;font-size:13px;padding:4px 8px;width:100%;}
+  .fi input:focus,.fi select:focus{outline:none;border-color:var(--ink);}
+  .xbtns{display:flex;gap:8px;margin-top:14px;justify-content:flex-end;}
+
+  #sb{display:flex;gap:14px;padding:2px 10px;font-size:9px;color:var(--dim);
+    border-top:1px solid var(--bd);flex-shrink:0;background:var(--panel2);}
+  #sb span{white-space:nowrap;}
+  #smsg{color:var(--blue);font-weight:bold;}
+
+  /* ---- TOOLTIPS ---- */
+  [data-tip]{position:relative;}
+  [data-tip]::after{
+    content:attr(data-tip);
+    position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);
+    background:var(--ink);color:#f5f5f0;font-size:10px;padding:3px 7px;
+    white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s;
+    border:1px solid #555;z-index:200;font-family:'Share Tech Mono',monospace;
+    line-height:1.4;
+  }
+  [data-tip]:hover::after{opacity:1;}
+
+  /* ---- MANUAL PANEL ---- */
+  #manual{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);
+    z-index:150;align-items:center;justify-content:center;}
+  #manual.open{display:flex;}
+  #manbox{background:var(--bg);border:2px solid var(--ink);padding:0;
+    width:min(700px,96vw);max-height:88vh;display:flex;flex-direction:column;
+    box-shadow:5px 5px 0 var(--ink);}
+  #manhdr{display:flex;align-items:center;justify-content:space-between;
+    padding:10px 16px;border-bottom:2px solid var(--ink);background:var(--ink);}
+  #manhdr h2{font-family:'VT323',monospace;font-size:22px;color:#f5f5f0;letter-spacing:1px;}
+  #manbody{overflow-y:auto;padding:16px 20px;font-size:11px;line-height:1.8;
+    scrollbar-color:var(--bd) var(--bg);scrollbar-width:thin;}
+  #manbody h3{font-family:'VT323',monospace;font-size:17px;color:var(--blue);
+    margin:14px 0 4px;border-bottom:1px solid var(--border);padding-bottom:2px;}
+  #manbody h3:first-child{margin-top:0;}
+  #manbody p{margin-bottom:6px;color:var(--ink);}
+  #manbody table{width:100%;border-collapse:collapse;margin-bottom:10px;font-size:10px;}
+  #manbody td,#manbody th{border:1px solid var(--border);padding:3px 7px;text-align:left;}
+  #manbody th{background:var(--panel);font-weight:bold;color:var(--dim);}
+  #manbody kbd{background:var(--panel2);border:1px solid var(--bd);padding:0 4px;
+    font-family:'Share Tech Mono',monospace;font-size:10px;}
+  .db-text{font-size:10px;letter-spacing:-0.5px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>&#9619; ZX SPECTRUM MUSIC CODE GENERATOR</h1>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div class="hint">
+      CLICK STAVE OR PIANO TO PLACE &middot; DRAG NOTES UP/DOWN TO REPITCH<br>
+      KEYS A&ndash;G TO INPUT &middot; DEL = REST &middot; BACKSPACE = REMOVE &middot; SPACE TO PLAY
+    </div>
+    <button id="bman" style="background:#226622;color:white;border-color:#226622;font-size:11px;padding:3px 10px;" data-tip="Open instruction manual">? MANUAL</button>
+  </div>
+</header>
+
+<div id="toolbar">
+  <div class="tbg">
+    <span class="tbl">TRANSPORT</span>
+    <button id="br" class="tb" data-tip="Rewind to start">&#9198;</button>
+    <button id="bp" class="tb" data-tip="Play / Pause (Space)">&#9654; PLAY</button>
+    <button id="bs" class="tb" data-tip="Stop playback">&#9632; STOP</button>
+  </div>
+  <div class="tbg">
+    <span class="tbl">MODE</span>
+    <button id="mode-note" class="active" data-tip="Place pitched notes">&#9833; NOTE</button>
+    <button id="mode-rest" data-tip="Place rests (silence)">&#119133; REST</button>
+    <button id="mode-perc" data-tip="Place percussion hits (OUT 254)">&#10005; PERC</button>
+    <button id="mode-sel" data-tip="Rubber-band select a phrase">&#9632; SELECT</button>
+  </div>
+  <div class="tbg">
+    <span class="tbl">DURATION</span>
+    <button class="db" data-dur="4"     data-tip="Whole note">&#119135;</button>
+    <button class="db" data-dur="2"     data-tip="Half note">&#119134;</button>
+    <button class="db active" data-dur="1" data-tip="Quarter note">&#9833;</button>
+    <button class="db" data-dur="0.5"   data-tip="Eighth note">&#9834;</button>
+    <button class="db db-text" data-dur="0.25"  data-tip="Sixteenth note">1/16</button>
+    <button class="db db-text" data-dur="0.125" data-tip="Thirty-second note">1/32</button>
+    <button class="db" id="dot-btn" data-tip="Toggle dotted note (adds half duration)">· DOT</button>
+  </div>
+  <div class="tbg">
+    <span class="tbl">TRANSPOSE</span>
+    <button id="btu" data-tip="Raise all notes by one semitone (selection or all)">&#8593; UP</button>
+    <button id="btd" data-tip="Lower all notes by one semitone (selection or all)">&#8595; DOWN</button>
+    <button id="btl" data-tip="Shorten all durations by one step (selection or all)">&#8592; SHORT</button>
+    <button id="btr" data-tip="Lengthen all durations by one step (selection or all)">&#8594; LONG</button>
+  </div>
+  <div class="tbg">
+    <span class="tbl">EDIT</span>
+    <button id="bdel" data-tip="Replace selected note with a rest (Delete)">&#10005; DEL</button>
+    <button id="brem" data-tip="Remove note and close the gap (Backspace)">&#8856; REM</button>
+    <button id="bund" data-tip="Undo last action (Ctrl+Z)">&#8617; UNDO</button>
+    <button id="bclr" data-tip="Clear all notes">&#9003; CLEAR</button>
+    <button id="bcopy" disabled data-tip="Copy selected phrase (Ctrl+C)">&#9112; COPY</button>
+    <button id="bpaste" disabled data-tip="Paste phrase at cursor (Ctrl+V)">&#9113; PASTE</button>
+  </div>
+  <div class="tbg">
+    <span class="tbl">FILE</span>
+    <button id="bsave" data-tip="Save composition to a .json file">&#128190; SAVE</button>
+    <button id="bload" data-tip="Load composition from a .json file">&#128194; LOAD</button>
+    <input type="file" id="fload" accept=".json" style="display:none">
+  </div>
+  <div class="tbg">
+    <span class="tbl">EXPORT</span>
+    <button id="bcode" data-tip="Toggle code preview panel">{ } CODE</button>
+    <button id="bxbf" data-tip="BEEP FULL: sequential BEEP/PAUSE lines">BEEP FULL &#8595;</button>
+    <button id="bxbs" data-tip="BEEP STEP: one note per GOSUB call">BEEP STEP &#8595;</button>
+    <button id="bxdf" data-tip="DATA FULL: READ/DATA player subroutine">DATA FULL &#8595;</button>
+    <button id="bxds" data-tip="DATA STEP: one note per GOSUB call">DATA STEP &#8595;</button>
+    <button id="bxmf" data-tip="MC FULL: Z80 machine code, plays to completion">MC FULL &#8595;</button>
+    <button id="bxms" data-tip="MC STEP: Z80 code, one note per RANDOMIZE USR">MC STEP &#8595;</button>
+    <button id="bcp" data-tip="Generate code and copy to clipboard">GENERATE</button>
+  </div>
+</div>
+
+<div id="main">
+  <div id="sc"><div id="ss"><canvas id="cv"></canvas></div><div id="rband"></div></div>
+  <div id="pc"><canvas id="pk"></canvas></div>
+  <div id="op">
+    <div id="oh">
+      <span>OUTPUT</span>
+      <button id="tab-bf" class="active" style="font-size:9px;padding:1px 5px">BEEP FULL</button>
+      <button id="tab-bs" style="font-size:9px;padding:1px 5px">BEEP STEP</button>
+      <button id="tab-df" style="font-size:9px;padding:1px 5px">DATA FULL</button>
+      <button id="tab-ds" style="font-size:9px;padding:1px 5px">DATA STEP</button>
+      <button id="tab-mf" style="font-size:9px;padding:1px 5px">MC FULL</button>
+      <button id="tab-ms" style="font-size:9px;padding:1px 5px">MC STEP</button>
+      <span id="nc">0 NOTES</span>
+    </div>
+    <div id="oc"></div>
+  </div>
+</div>
+
+<div id="sb">
+  <span id="smsg">READY</span>
+  <span id="scur">CURSOR: 0</span>
+  <span id="sdur">DUR: QUARTER</span>
+  <span id="smod">MODE: NOTE</span>
+  <span id="spit">PITCH: &mdash;</span>
+</div>
+
+<div id="xd">
+  <div id="xb">
+    <h2>EXPORT CODE</h2>
+    <div class="fi"><label>STARTING LINE NUMBER</label>
+      <input type="number" id="xsl" value="9000" min="1" max="9999"></div>
+    <div class="fi"><label>LINE INCREMENT</label>
+      <input type="number" id="xls" value="10" min="1" max="100"></div>
+    <div class="fi"><label>OUTPUT FORMAT</label>
+      <select id="xfmt">
+        <option value="beep-full">BEEP FULL — sequential BEEP/PAUSE lines</option>
+        <option value="beep-step">BEEP STEP — one note per GOSUB call</option>
+        <option value="data-full">DATA FULL — READ/DATA player subroutine</option>
+        <option value="data-step">DATA STEP — READ/DATA, one note per GOSUB call</option>
+        <option value="mc-full">MC FULL — Z80 machine code, plays to completion</option>
+        <option value="mc-step">MC STEP — Z80 machine code, one note per USR call</option>
+      </select>
+    </div>
+    <div class="xbtns">
+      <button id="xcan">CANCEL</button>
+      <button id="xcon" class="active">GENERATE</button>
+    </div>
+  </div>
+</div>
+
+<div id="manual">
+  <div id="manbox">
+    <div id="manhdr">
+      <h2>&#9619; ZX SPECTRUM MUSIC CODE GENERATOR — MANUAL</h2>
+      <button id="bmanclose" style="background:transparent;border:1px solid #aaa;color:#f5f5f0;padding:2px 8px;cursor:pointer;font-family:'Share Tech Mono',monospace;">&#10005; CLOSE</button>
+    </div>
+    <div id="manbody">
+
+      <h3>OVERVIEW</h3>
+      <p>This tool lets you compose music visually on a stave and export it as runnable ZX Spectrum BASIC or machine code. Notes are placed by clicking the stave or piano keyboard. The vertical position determines pitch; the selected duration determines length.</p>
+
+      <h3>MODES</h3>
+      <table>
+        <tr><th>Button</th><th>What it does</th></tr>
+        <tr><td>♩ NOTE</td><td>Click the stave or piano to place a pitched note at that position.</td></tr>
+        <tr><td>𝄽 REST</td><td>Place a rest (silence) of the selected duration.</td></tr>
+        <tr><td>✕ PERC</td><td>Place a percussion hit. The vertical position controls the tonal character (high = bright, low = thuddy). Exported as OUT 254,n : OUT 254,n+16.</td></tr>
+        <tr><td>■ SELECT</td><td>Click and drag across the stave to rubber-band select a range of notes. Auto-returns to NOTE mode after selection.</td></tr>
+      </table>
+
+      <h3>PLACING &amp; EDITING NOTES</h3>
+      <p>Click the stave or piano to place a note at the cursor position. The cursor (blue line) advances automatically. Use <kbd>←</kbd> <kbd>→</kbd> arrow keys to reposition the cursor and insert notes between existing ones.</p>
+      <p>Drag a pitched note up or down to repitch it. Rests and percussion hits are not draggable.</p>
+      <p>Keys <kbd>A</kbd>–<kbd>G</kbd> place notes at those pitches in the current octave.</p>
+
+      <h3>DURATION</h3>
+      <p>Select a duration before placing a note: Whole, Half, Quarter, Eighth, 1/16, 1/32. Enable DOT to add half the duration again (e.g. dotted quarter = 1.5 beats). The duration can also be changed on a selected note after placement.</p>
+
+      <h3>EDIT BUTTONS</h3>
+      <table>
+        <tr><th>Button</th><th>Key</th><th>What it does</th></tr>
+        <tr><td>✕ DEL</td><td><kbd>Delete</kbd></td><td>Replace the selected note or selection with a rest, preserving the slot.</td></tr>
+        <tr><td>⊘ REM</td><td><kbd>Backspace</kbd></td><td>Remove the selected note entirely and close the gap.</td></tr>
+        <tr><td>↩ UNDO</td><td><kbd>Ctrl+Z</kbd></td><td>Undo the last action (up to 60 levels).</td></tr>
+        <tr><td>⌫ CLEAR</td><td>—</td><td>Clear all notes (asks for confirmation).</td></tr>
+        <tr><td>⎘ COPY</td><td><kbd>Ctrl+C</kbd></td><td>Copy the current rubber-band selection. Enabled after selecting with SELECT mode.</td></tr>
+        <tr><td>⏎ PASTE</td><td><kbd>Ctrl+V</kbd></td><td>Insert the copied phrase at the cursor, shifting existing notes right. Cursor lands at end of paste — press again to repeat the phrase.</td></tr>
+      </table>
+
+      <h3>FILE</h3>
+      <p><strong>💾 SAVE</strong> — Prompts for a filename and downloads a <code>.json</code> file containing your composition. Load it later to continue editing.</p>
+      <p><strong>📂 LOAD</strong> — Opens a file picker. Loading saves an undo snapshot so you can revert.</p>
+
+      <h3>EXPORT FORMATS</h3>
+      <p>All six formats open a dialog to set the starting line number and line step before generating. The code appears in the preview panel (<strong>{ } CODE</strong>) and can be copied to clipboard via <strong>GENERATE</strong>.</p>
+      <table>
+        <tr><th>Format</th><th>Description</th><th>How to use in your program</th></tr>
+        <tr><td>BEEP FULL</td><td>Sequential BEEP/PAUSE/OUT lines.</td><td>Run lines directly or GO SUB to the first line. Blocks until tune finishes.</td></tr>
+        <tr><td>BEEP STEP</td><td>One note per GOSUB call. Uses variable <code>p</code> as a pointer.</td><td>LET p=0 once. Then GO SUB entry each game loop frame. Returns after each note.</td></tr>
+        <tr><td>DATA FULL</td><td>Compact READ/DATA player subroutine.</td><td>GO SUB to the player. Reads all notes from DATA, BEEPs or OUTs each, then RETURNs.</td></tr>
+        <tr><td>DATA STEP</td><td>Same DATA format, one note per call.</td><td>RESTORE dataStart once. GO SUB entry each frame. Plays one note and RETURNs.</td></tr>
+        <tr><td>MC FULL</td><td>Z80 machine code POKEd into memory at 32768.</td><td>Run the loader once to POKE the bytes. Then RANDOMIZE USR 32768 to play the full tune. Blocks until done.</td></tr>
+        <tr><td>MC STEP</td><td>Z80 step player at 32768. One note per call.</td><td>Run the loader once. Then RANDOMIZE USR 32768 each frame. Check PEEK doneAddr=1 to detect end.</td></tr>
+      </table>
+
+      <h3>PERCUSSION (OUT 254)</h3>
+      <p>Percussion hits use the ZX Spectrum's buzzer port directly. Each hit emits two OUT commands with alternating values to create a click burst. The vertical position on the stave maps to values 2–16, giving a range of tonal characters from bright (top) to thuddy (bottom). This works on all 48K and 128K Spectrums.</p>
+
+      <h3>KEYBOARD SHORTCUTS</h3>
+      <table>
+        <tr><th>Key</th><th>Action</th></tr>
+        <tr><td><kbd>A</kbd>–<kbd>G</kbd></td><td>Place note at that pitch</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Play / Stop</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Move cursor</td></tr>
+        <tr><td><kbd>Delete</kbd></td><td>Replace with rest</td></tr>
+        <tr><td><kbd>Backspace</kbd></td><td>Remove and close gap</td></tr>
+        <tr><td><kbd>Ctrl+C</kbd></td><td>Copy selection</td></tr>
+        <tr><td><kbd>Ctrl+V</kbd></td><td>Paste at cursor</td></tr>
+      </table>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ================================================================
+// ZX SPECTRUM MUSIC EDITOR  v1.2
+// ================================================================
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const pk  = document.getElementById('pk');
+const pkx = pk.getContext('2d');
+const ss  = document.getElementById('ss');
+const pc  = document.getElementById('pc');
+
+// ---- PITCH ----
+const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const MIDI_MIN=57, MIDI_MAX=98, SEMIS=MIDI_MAX-MIDI_MIN+1;
+const isBlk = m => [1,3,6,8,10].includes(m%12);
+const beepP = m => m-60;
+const mName = m => NAMES[m%12]+(Math.floor(m/12)-1);
+const mFreq = m => 440*Math.pow(2,(m-69)/12);
+// Map MIDI value to OUT 254 n value (2-16), higher pitch = lower n (brighter)
+const percN = m => Math.max(2, Math.min(16, Math.round(2 + (MIDI_MAX - m) / (MIDI_MAX - MIDI_MIN) * 14)));
+
+const DURS=[
+  {b:.125,n:'32ND'},{b:.25,n:'16TH'},{b:.5,n:'8TH'},
+  {b:1,n:'QUARTER'},{b:2,n:'HALF'},{b:4,n:'WHOLE'}
+];
+
+// ---- STATE ----
+let notes=[], selIdx=-1, curCol=0;
+let durB=1, dotted=false, restMode=false, percMode=false, selMode=false;
+let multiSel=[], clipboard=[];
+let rbanding=false, rbX0=0, rbCol0=-1, rbCol1=-1;
+let undos=[], outMode='beep-full', outOpen=false;
+let playing=false, pbTimer=null, pbIdx=-1;
+let AC=null;
+let dragIdx=-1, dragY0=0, dragM0=0, dragLast=-1, dragging=false;
+
+// ---- LAYOUT ----
+const SL=56, CW=48, RH=10, XTRA=20, PT=14, PB=14;
+const NRX=7, NRY=5;
+const BPM=120, BEAT=60/BPM;
+
+// Piano key geometry — computed once then rescaled to fit screen
+const WKW_BASE=18, BKW_BASE=11, BKH=50, PKH=84;
+let wkw=WKW_BASE, bkw=BKW_BASE; // may be scaled
+
+function sH(){return PT+SEMIS*RH+PB;}
+function totCols(){return Math.max(curCol+XTRA, notes.length+XTRA+4);}
+function sW(){return SL+totCols()*CW+40;}
+function mToY(m){return PT+(MIDI_MAX-m)*RH+RH/2;}
+function yToM(y){return MIDI_MAX-Math.round((y-PT-RH/2)/RH);}
+function cToX(c){return SL+c*CW+CW/2;}
+
+// ---- BUILD PIANO KEYS ----
+function buildKeys(){
+  const keys=[]; let wi=0;
+  for(let m=MIDI_MIN;m<=MIDI_MAX;m++) if(!isBlk(m)) keys.push({m,isB:false,wi:wi++});
+  for(let m=MIDI_MIN;m<=MIDI_MAX;m++){
+    if(!isBlk(m)) continue;
+    let lm=-1;
+    for(let n=m-1;n>=MIDI_MIN;n--) if(!isBlk(n)){lm=n;break;}
+    const wk=keys.find(k=>k.m===lm);
+    keys.push({m,isB:true,wi0:wk?wk.wi:0});
+  }
+  return keys;
+}
+const pianoKeys=buildKeys();
+const wkCount=pianoKeys.filter(k=>!k.isB).length;
+
+function scaleKeys(){
+  const W=pc.clientWidth||window.innerWidth;
+  wkw=Math.max(12, Math.floor(W/wkCount));
+  bkw=Math.max(7, Math.floor(wkw*0.6));
+  // Pre-compute pixel x for each key
+  pianoKeys.forEach(k=>{
+    if(!k.isB) k.x=k.wi*wkw+1;
+    else       k.x=k.wi0*wkw+wkw-Math.floor(bkw/2)-1;
+  });
+}
+
+// ---- DRAW STAVE ----
+function drawStave(){
+  const W=sW(), H=sH();
+  cv.width=W; cv.height=H;
+  ctx.fillStyle='#fafaf6'; ctx.fillRect(0,0,W,H);
+
+  for(let m=MIDI_MIN;m<=MIDI_MAX;m++){
+    const y=mToY(m), nm=NAMES[m%12];
+    if(nm==='C'){
+      ctx.strokeStyle='rgba(0,0,0,.18)'; ctx.lineWidth=1;
+      ctx.setLineDash([5,5]);
+      ctx.beginPath(); ctx.moveTo(SL,y); ctx.lineTo(W,y); ctx.stroke();
+      ctx.setLineDash([]);
+    } else if(!isBlk(m)){
+      ctx.strokeStyle='rgba(0,0,0,.07)'; ctx.lineWidth=.5;
+      ctx.beginPath(); ctx.moveTo(SL,y); ctx.lineTo(W,y); ctx.stroke();
+    } else {
+      ctx.fillStyle='rgba(0,0,0,.03)';
+      ctx.fillRect(SL,y-RH/2,W-SL,RH);
+    }
+  }
+  for(let c=0;c<totCols();c++){
+    const x=SL+c*CW;
+    ctx.strokeStyle=c%4===0?'rgba(0,0,0,.10)':'rgba(0,0,0,.04)';
+    ctx.lineWidth=c%4===0?1:.5;
+    ctx.beginPath(); ctx.moveTo(x,PT); ctx.lineTo(x,H-PB); ctx.stroke();
+  }
+
+  ctx.fillStyle='#ebebE5'; ctx.fillRect(0,0,SL,H);
+  ctx.strokeStyle='rgba(0,0,0,.3)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(SL,0); ctx.lineTo(SL,H); ctx.stroke();
+
+  ctx.font='7px Share Tech Mono'; ctx.textAlign='right';
+  for(let m=MIDI_MIN;m<=MIDI_MAX;m++){
+    if(isBlk(m)) continue;
+    const nm=NAMES[m%12], oct=Math.floor(m/12)-1, y=mToY(m);
+    ctx.fillStyle=nm==='C'?'rgba(0,0,0,.85)':'rgba(0,0,0,.38)';
+    ctx.fillText(nm+oct,SL-3,y+3);
+  }
+
+  if(!playing && curCol>=0){
+    const cx=SL+curCol*CW;
+    ctx.fillStyle='rgba(0,51,153,.06)';
+    ctx.fillRect(cx,PT,CW,H-PT-PB);
+    ctx.strokeStyle='rgba(0,51,153,.22)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(cx,PT); ctx.lineTo(cx,H-PB); ctx.stroke();
+  }
+
+  // Rubber-band column highlight
+  if(selMode && rbCol0>=0 && rbCol1>=0){
+    const c0=Math.min(rbCol0,rbCol1), c1=Math.max(rbCol0,rbCol1);
+    ctx.fillStyle='rgba(102,0,102,.08)';
+    ctx.fillRect(SL+c0*CW, PT, (c1-c0+1)*CW, H-PT-PB);
+  }
+
+  notes.forEach((n,i)=>{
+    const x=cToX(n.col), sel=(multiSel.length?multiSel.includes(i):i===selIdx), pl=i===pbIdx, dr=i===dragIdx&&dragging;
+    const msel=multiSel.includes(i);
+    if(n.isPerc)      drawPerc(ctx,x,mToY(n.m),sel||msel,pl);
+    else if(n.isRest) drawRest(ctx,x,n.b*(n.dot?1.5:1),sel||msel,pl);
+    else              drawNote(ctx,x,mToY(n.m),n.b,n.dot,sel||msel,pl,dr);
+  });
+
+  if(playing && pbIdx>=0 && pbIdx<notes.length){
+    const px=cToX(notes[pbIdx].col);
+    ctx.strokeStyle='rgba(204,68,0,.7)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(px,PT); ctx.lineTo(px,H-PB); ctx.stroke();
+  }
+}
+
+function drawNote(ctx,x,y,b,dot,sel,pl,dr){
+  const col=pl?'#cc4400':(sel||dr)?'#003399':'#1a1a14';
+  const open=b>=2;
+  ctx.save();
+  if(sel||dr){ctx.shadowColor='rgba(0,51,153,.28)';ctx.shadowBlur=7;}
+  if(b<4){
+    ctx.strokeStyle=col; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(x+NRX-1,y); ctx.lineTo(x+NRX-1,y-30); ctx.stroke();
+    const fl=b<=.125?3:b<=.25?2:b<=.5?1:0;
+    for(let f=0;f<fl;f++){
+      const fy=y-30+f*6;
+      ctx.beginPath(); ctx.moveTo(x+NRX-1,fy);
+      ctx.bezierCurveTo(x+NRX+12,fy+4,x+NRX+10,fy+10,x+NRX+3,fy+14);
+      ctx.stroke();
+    }
+  }
+  ctx.beginPath(); ctx.ellipse(x,y,NRX,NRY,-0.25,0,Math.PI*2);
+  if(open){
+    ctx.strokeStyle=col; ctx.lineWidth=2;
+    ctx.fillStyle='#fafaf6'; ctx.fill(); ctx.stroke();
+  } else {
+    ctx.fillStyle=col; ctx.fill();
+  }
+  if(dot){ctx.fillStyle=col;ctx.beginPath();ctx.arc(x+NRX+5,y-2,2.5,0,Math.PI*2);ctx.fill();}
+  ctx.restore();
+}
+
+function drawRest(ctx,x,tb,sel,pl){
+  const col=pl?'#cc4400':sel?'#003399':'#1a1a14';
+  ctx.save(); ctx.fillStyle=col; ctx.font='20px serif'; ctx.textAlign='center';
+  if(sel){ctx.shadowColor='rgba(0,51,153,.28)';ctx.shadowBlur=7;}
+  const sym=tb>=4?'\u{1D13B}':tb>=2?'\u{1D13C}':tb>=1?'\u{1D13D}':tb>=.5?'\u{1D13E}':'\u{1D13F}';
+  ctx.fillText(sym,x,mToY(MIDI_MIN)+6);
+  ctx.restore();
+}
+
+function drawPerc(ctx,x,y,sel,pl){
+  const col=pl?'#cc4400':sel?'#003399':'#226622';
+  const sz=7;
+  const py=mToY(MIDI_MIN);
+  ctx.save();
+  if(sel){ctx.shadowColor='rgba(0,51,153,.28)';ctx.shadowBlur=7;}
+  ctx.strokeStyle=col; ctx.lineWidth=2; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x-sz,py-sz); ctx.lineTo(x+sz,py+sz); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+sz,py-sz); ctx.lineTo(x-sz,py+sz); ctx.stroke();
+  ctx.restore();
+}
+
+// ---- DRAW PIANO ----
+function drawPiano(hi=-1){
+  scaleKeys();
+  const W=wkCount*wkw+2;
+  pk.width=W; pk.height=PKH; pk.style.width=W+'px';
+  pkx.fillStyle='#ccc'; pkx.fillRect(0,0,W,PKH);
+
+  pianoKeys.filter(k=>!k.isB).forEach(k=>{
+    const lit=k.m===hi;
+    pkx.fillStyle=lit?'#aaddff':'white';
+    pkx.fillRect(k.x,0,wkw-2,PKH-2);
+    pkx.strokeStyle='#999'; pkx.lineWidth=.5;
+    pkx.strokeRect(k.x,0,wkw-2,PKH-2);
+    if(NAMES[k.m%12]==='C'){
+      pkx.fillStyle='#666'; pkx.font='7px Share Tech Mono'; pkx.textAlign='center';
+      pkx.fillText(NAMES[k.m%12]+(Math.floor(k.m/12)-1),k.x+(wkw-2)/2,PKH-5);
+    }
+  });
+  pianoKeys.filter(k=>k.isB).forEach(k=>{
+    pkx.fillStyle=k.m===hi?'#4499dd':'#1a1a14';
+    pkx.fillRect(k.x,0,bkw,BKH);
+    pkx.strokeStyle='#000'; pkx.lineWidth=.5;
+    pkx.strokeRect(k.x,0,bkw,BKH);
+  });
+}
+
+function flashKey(m){
+  drawPiano(m);
+  setTimeout(()=>drawPiano(dragIdx>=0&&dragging?dragLast:-1),200);
+}
+
+// ---- AUDIO ----
+function getAC(){
+  if(!AC) AC=new(window.AudioContext||window.webkitAudioContext)();
+  return AC;
+}
+function beep(m,dur,preview=false){
+  try{
+    const ac=getAC(), osc=ac.createOscillator(), g=ac.createGain();
+    osc.type='square'; osc.frequency.value=mFreq(m);
+    const d=preview?Math.min(dur,.25):dur;
+    g.gain.setValueAtTime(.12,ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+Math.max(d*.92,.02));
+    osc.connect(g); g.connect(ac.destination);
+    osc.start(); osc.stop(ac.currentTime+d);
+  }catch(e){}
+}
+
+function beepPerc(n){
+  // n = 2..16; lower n = higher frequency character (brighter)
+  // Simulate OUT 254 click-noise with a filtered noise burst
+  try{
+    const ac=getAC();
+    const bufSize=ac.sampleRate*0.06;
+    const buf=ac.createBuffer(1,bufSize,ac.sampleRate);
+    const data=buf.getChannelData(0);
+    for(let i=0;i<bufSize;i++) data[i]=(Math.random()*2-1);
+    const src=ac.createBufferSource();
+    src.buffer=buf;
+    const filt=ac.createBiquadFilter();
+    // Map n 2..16 to cutoff: n=2 -> ~8000Hz (bright), n=16 -> ~400Hz (thuddy)
+    filt.type='bandpass';
+    filt.frequency.value=8000-((n-2)/14)*7600;
+    filt.Q.value=0.8;
+    const g=ac.createGain();
+    g.gain.setValueAtTime(0.25,ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.055);
+    src.connect(filt); filt.connect(g); g.connect(ac.destination);
+    src.start(); src.stop(ac.currentTime+0.06);
+  }catch(e){}
+}
+
+// ---- NOTE OPS ----
+function saveU(){
+  undos.push(JSON.stringify({notes:JSON.parse(JSON.stringify(notes)),curCol}));
+  if(undos.length>60) undos.shift();
+}
+
+function addNote(m,isRest,isPerc){
+  saveU();
+  const b=durB, dot=dotted;
+  notes.forEach((n,i)=>{n.col=i;});
+  if(curCol>notes.length) curCol=notes.length;
+  notes.forEach(n=>{if(n.col>=curCol) n.col++;});
+  notes.push({m,b,dot,isRest:!!isRest,isPerc:!!isPerc,col:curCol});
+  notes.sort((a,z)=>a.col-z.col);
+  notes.forEach((n,i)=>{n.col=i;});
+  selIdx=curCol;
+  curCol++;
+  if(isPerc){
+    beepPerc(percN(m));
+    document.getElementById('spit').textContent='PERC: n='+percN(m);
+  } else if(!isRest){
+    beep(m,b*(dot?1.5:1)*.5,true);
+    flashKey(m);
+    document.getElementById('spit').textContent='PITCH: '+mName(m);
+  }
+  refreshAll(); scrollTo();
+}
+
+function delSel(){
+  if(multiSel.length){
+    saveU();
+    // Replace all multi-selected notes with rests, preserving their slot
+    multiSel.forEach(i=>{
+      notes[i].isRest=true; notes[i].isPerc=false; notes[i].m=0;
+    });
+    selIdx=-1; multiSel=[];
+    updCopyBtn(); refreshAll(); return;
+  }
+  if(selIdx<0) return;
+  saveU();
+  notes[selIdx].isRest=true; notes[selIdx].isPerc=false; notes[selIdx].m=0;
+  refreshAll();
+}
+function removeNote(){
+  if(multiSel.length){
+    saveU();
+    const sorted=[...multiSel].sort((a,b)=>b-a);
+    sorted.forEach(i=>notes.splice(i,1));
+    notes.forEach((n,i)=>{n.col=i;});
+    curCol=Math.min(curCol,notes.length);
+    multiSel=[]; selIdx=-1;
+    updCopyBtn(); refreshAll(); return;
+  }
+  if(selIdx<0) return;
+  saveU();
+  notes.forEach((n,i)=>{n.col=i;});
+  curCol=selIdx;
+  notes.splice(selIdx,1);
+  notes.forEach((n,i)=>{n.col=i;});
+  selIdx=-1; refreshAll();
+}
+function undo(){
+  if(!undos.length) return;
+  const s=JSON.parse(undos.pop()); notes=s.notes; curCol=s.curCol; selIdx=-1; multiSel=[]; updCopyBtn(); refreshAll();
+}
+function clearAll(){
+  if(!notes.length) return;
+  if(!confirm('CLEAR ALL NOTES?')) return;
+  saveU(); notes=[]; curCol=0; selIdx=-1; multiSel=[]; clipboard=[]; updCopyBtn(); refreshAll();
+}
+
+function saveFile(){
+  if(!notes.length){setS('NOTHING TO SAVE'); return;}
+  const name=(prompt('Save as:','my-music')||'').trim();
+  if(!name) return;
+  const fname=name.endsWith('.json')?name:name+'.json';
+  const data=JSON.stringify({version:1,notes},null,2);
+  const a=document.createElement('a');
+  a.href='data:application/json,'+encodeURIComponent(data);
+  a.download=fname;
+  a.click();
+  setS('SAVED: '+fname);
+}
+
+function loadFile(file){
+  if(!file) return;
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const obj=JSON.parse(e.target.result);
+      const loaded=obj.notes||obj; // support bare array or {version,notes}
+      if(!Array.isArray(loaded)) throw new Error('Invalid format');
+      saveU();
+      notes=loaded;
+      notes.forEach((n,i)=>{n.col=i;}); // reindex to be safe
+      curCol=notes.length;
+      selIdx=-1; multiSel=[]; clipboard=[];
+      updCopyBtn(); refreshAll();
+      setS('LOADED: '+file.name+' ('+notes.length+' NOTES)');
+    }catch(err){
+      alert('Could not load file: '+err.message);
+    }
+  };
+  r.readAsText(file);
+}
+
+function copyPhrase(){
+  if(!multiSel.length) return;
+  const sorted=[...multiSel].sort((a,b)=>a-b);
+  const minCol=notes[sorted[0]].col;
+  // Deep copy selected notes, offset cols relative to first selected
+  clipboard=sorted.map(i=>({...notes[i], col:notes[i].col-minCol}));
+  document.getElementById('bpaste').disabled=false;
+  setS('COPIED '+clipboard.length+' NOTE'+(clipboard.length!==1?'S':''));
+}
+
+function pastePhrase(){
+  if(!clipboard.length) return;
+  saveU();
+  notes.forEach((n,i)=>{n.col=i;});
+  if(curCol>notes.length) curCol=notes.length;
+  const len=clipboard[clipboard.length-1].col+1;
+  // Shift existing notes at or after curCol rightward
+  notes.forEach(n=>{if(n.col>=curCol) n.col+=len;});
+  // Insert clipboard notes at curCol
+  const inserted=[];
+  clipboard.forEach(cn=>{
+    const nn={...cn, col:curCol+cn.col};
+    notes.push(nn);
+    inserted.push(nn);
+  });
+  notes.sort((a,z)=>a.col-z.col);
+  notes.forEach((n,i)=>{n.col=i;});
+  // Select the newly pasted notes
+  multiSel=inserted.map(nn=>notes.indexOf(nn));
+  curCol=curCol+len;
+  updCopyBtn();
+  refreshAll(); scrollTo();
+  setS('PASTED '+clipboard.length+' NOTE'+(clipboard.length!==1?'S':''));
+}
+
+function updCopyBtn(){
+  document.getElementById('bcopy').disabled=multiSel.length===0;
+}
+
+function targetNotes(){
+  // Returns indices to operate on: multiSel if active, else all
+  return multiSel.length ? [...multiSel] : notes.map((_,i)=>i);
+}
+
+function transposeUp(){
+  const tgt=targetNotes().filter(i=>!notes[i].isRest&&!notes[i].isPerc);
+  if(!tgt.length) return;
+  if(tgt.some(i=>notes[i].m>=MIDI_MAX)){setS('ALREADY AT TOP');return;}
+  saveU();
+  tgt.forEach(i=>notes[i].m++);
+  refreshAll(); setS('TRANSPOSED UP');
+}
+
+function transposeDown(){
+  const tgt=targetNotes().filter(i=>!notes[i].isRest&&!notes[i].isPerc);
+  if(!tgt.length) return;
+  if(tgt.some(i=>notes[i].m<=MIDI_MIN)){setS('ALREADY AT BOTTOM');return;}
+  saveU();
+  tgt.forEach(i=>notes[i].m--);
+  refreshAll(); setS('TRANSPOSED DOWN');
+}
+
+function durShift(dir){
+  // dir: +1 = longer, -1 = shorter
+  const tgt=targetNotes();
+  if(!tgt.length) return;
+  const durVals=DURS.map(d=>d.b);
+  const minDur=durVals[0], maxDur=durVals[durVals.length-1];
+  if(dir===-1 && tgt.some(i=>notes[i].b<=minDur)){setS('ALREADY SHORTEST');return;}
+  if(dir===+1 && tgt.some(i=>notes[i].b>=maxDur)){setS('ALREADY LONGEST');return;}
+  saveU();
+  tgt.forEach(i=>{
+    const idx=durVals.indexOf(notes[i].b);
+    if(idx===-1) return; // unrecognised duration — leave alone
+    const next=idx+dir;
+    if(next>=0&&next<durVals.length) notes[i].b=durVals[next];
+  });
+  refreshAll(); setS(dir===1?'DURATION LENGTHENED':'DURATION SHORTENED');
+}
+
+// ---- PLAYBACK ----
+function play(){
+  if(!notes.length) return;
+  stop(); playing=true;
+  document.getElementById('bp').classList.add('active');
+  document.getElementById('bp').textContent='\u23F8 PAUSE';
+  let i=0;
+  function nx(){
+    if(i>=notes.length||!playing){stop();return;}
+    pbIdx=i; drawStave(); scrollTo(notes[i].col);
+    const n=notes[i]; const d=n.isPerc?0.06:n.b*(n.dot?1.5:1)*BEAT;
+    if(n.isPerc){beepPerc(percN(n.m));drawPiano();}
+    else if(!n.isRest){beep(n.m,d);drawPiano(n.m);}else drawPiano();
+    i++; pbTimer=setTimeout(nx,d*1000);
+  }
+  nx();
+}
+function stop(){
+  playing=false; pbIdx=-1; clearTimeout(pbTimer);
+  document.getElementById('bp').classList.remove('active');
+  document.getElementById('bp').textContent='\u25B6 PLAY';
+  drawStave(); drawPiano();
+}
+
+// ---- HIT TEST ----
+function hit(x,y){
+  for(let i=notes.length-1;i>=0;i--){
+    const n=notes[i];
+    if(n.isRest||n.isPerc){
+      const rx=cToX(n.col),ry=mToY(MIDI_MIN);
+      if(Math.abs(x-rx)<14&&Math.abs(y-ry)<16) return i;
+    } else {
+      const nx=cToX(n.col),ny=mToY(n.m);
+      if(Math.abs(x-nx)<NRX+5&&Math.abs(y-ny)<NRY+7) return i;
+    }
+  }
+  return -1;
+}
+
+// ---- STAVE EVENTS ----
+cv.addEventListener('mousedown',e=>{
+  if(playing) return;
+  const r=cv.getBoundingClientRect();
+  const x=e.clientX-r.left+ss.scrollLeft, y=e.clientY-r.top;
+
+  if(selMode){
+    // Check for click on existing note first
+    const h=hit(x,y);
+    if(h>=0){
+      // Single note click in SELECT mode — toggle into multiSel
+      if(multiSel.includes(h)){
+        multiSel=multiSel.filter(i=>i!==h);
+      } else {
+        multiSel=[h]; selIdx=h;
+      }
+      updCopyBtn(); drawStave(); e.preventDefault(); return;
+    }
+    // Otherwise start rubber-band
+    multiSel=[]; selIdx=-1;
+    rbanding=true;
+    rbX0=x;
+    rbCol0=Math.floor((x-SL)/CW);
+    rbCol1=rbCol0;
+    updCopyBtn(); drawStave(); e.preventDefault(); return;
+  }
+
+  const h=hit(x,y);
+  if(h>=0){
+    selIdx=h; multiSel=[];
+    // Only start pitch-drag for non-rest, non-perc notes
+    if(!notes[h].isRest && !notes[h].isPerc){
+      dragIdx=h; dragY0=e.clientY;
+      dragM0=notes[h].m; dragLast=notes[h].m;
+      dragging=false; cv.classList.add('drag');
+    }
+    drawStave(); e.preventDefault(); return;
+  }
+  const m=yToM(y);
+  if(restMode) addNote(0,true,false);
+  else if(percMode){if(m<MIDI_MIN||m>MIDI_MAX) return; addNote(m,false,true);}
+  else{if(m<MIDI_MIN||m>MIDI_MAX) return; addNote(m,false,false);}
+});
+
+document.addEventListener('mousemove',e=>{
+  if(rbanding){
+    const r=cv.getBoundingClientRect();
+    const x=e.clientX-r.left+ss.scrollLeft;
+    rbCol1=Math.max(0,Math.floor((x-SL)/CW));
+    // Position the rubber-band div
+    const rb=document.getElementById('rband');
+    const c0=Math.min(rbCol0,rbCol1), c1=Math.max(rbCol0,rbCol1);
+    const rx=SL+c0*CW - ss.scrollLeft;
+    const rw=(c1-c0+1)*CW;
+    rb.style.display='block';
+    rb.style.left=rx+'px';
+    rb.style.top='0px';
+    rb.style.width=rw+'px';
+    rb.style.height='100%';
+    drawStave(); return;
+  }
+  if(dragIdx<0) return;
+  const dy=e.clientY-dragY0;
+  const nm=Math.max(MIDI_MIN,Math.min(MIDI_MAX,dragM0-Math.round(dy/RH)));
+  if(Math.abs(dy)>4) dragging=true;
+  if(dragging&&nm!==dragLast){
+    notes[dragIdx].m=nm; dragLast=nm;
+    beep(nm,.1,true); flashKey(nm);
+    document.getElementById('spit').textContent='PITCH: '+mName(nm);
+    drawStave();
+  }
+});
+
+document.addEventListener('mouseup',e=>{
+  if(rbanding){
+    rbanding=false;
+    document.getElementById('rband').style.display='none';
+    const c0=Math.min(rbCol0,rbCol1), c1=Math.max(rbCol0,rbCol1);
+    multiSel=[];
+    notes.forEach((n,i)=>{if(n.col>=c0&&n.col<=c1) multiSel.push(i);});
+    // Set curCol just after the selection for paste target
+    if(multiSel.length){
+      const maxCol=Math.max(...multiSel.map(i=>notes[i].col));
+      curCol=maxCol+1;
+      setS('SELECTED '+multiSel.length+' NOTE'+(multiSel.length!==1?'S':''));
+    } else {
+      setS('NO NOTES IN SELECTION');
+    }
+    rbCol0=-1; rbCol1=-1;
+    updCopyBtn();
+    // Auto-return to NOTE mode after selection
+    selMode=false; cv.classList.remove('sel');
+    document.getElementById('mode-sel').classList.remove('active');
+    document.getElementById('mode-note').classList.add('active');
+    drawStave(); updS(); return;
+  }
+  if(dragIdx>=0){
+    if(dragging){
+      const fm=notes[dragIdx].m;
+      const snap=JSON.parse(JSON.stringify(notes));
+      snap[dragIdx].m=dragM0;
+      undos.push(JSON.stringify({notes:snap,curCol}));
+      setS('MOVED TO '+mName(fm));
+    }
+    dragIdx=-1; dragging=false; cv.classList.remove('drag'); refreshAll();
+  }
+});
+
+cv.addEventListener('touchstart',e=>{
+  const t=e.touches[0],r=cv.getBoundingClientRect();
+  const x=t.clientX-r.left+ss.scrollLeft,y=t.clientY-r.top;
+  const h=hit(x,y);
+  if(h>=0){selIdx=h;dragIdx=h;dragY0=t.clientY;dragM0=notes[h].m;dragLast=notes[h].m;dragging=false;e.preventDefault();}
+},{passive:false});
+
+document.addEventListener('touchmove',e=>{
+  if(dragIdx<0) return;
+  const dy=e.touches[0].clientY-dragY0;
+  const nm=Math.max(MIDI_MIN,Math.min(MIDI_MAX,dragM0-Math.round(dy/RH)));
+  if(Math.abs(dy)>5) dragging=true;
+  if(dragging&&nm!==dragLast){notes[dragIdx].m=nm;dragLast=nm;beep(nm,.1,true);flashKey(nm);drawStave();}
+  e.preventDefault();
+},{passive:false});
+
+document.addEventListener('touchend',()=>{
+  if(dragIdx>=0){dragIdx=-1;dragging=false;refreshAll();}
+});
+
+// ---- PIANO EVENTS ----
+pk.addEventListener('click',e=>{
+  const r=pk.getBoundingClientRect();
+  const x=e.clientX-r.left, y=e.clientY-r.top;
+  let hm=-1;
+  for(const k of pianoKeys) if(k.isB&&x>=k.x&&x<=k.x+bkw&&y<=BKH){hm=k.m;break;}
+  if(hm<0) for(const k of pianoKeys) if(!k.isB&&x>=k.x&&x<=k.x+wkw-2){hm=k.m;break;}
+  if(hm>=0){if(restMode) addNote(0,true,false); else if(percMode) addNote(hm,false,true); else addNote(hm,false,false);}
+});
+
+// ---- KEYBOARD ----
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT') return;
+  const KM={a:69,b:71,c:60,d:62,e:64,f:65,g:67};
+  const k=e.key.toLowerCase();
+  if(e.ctrlKey&&k==='c'){e.preventDefault();copyPhrase();return;}
+  if(e.ctrlKey&&k==='v'){e.preventDefault();pastePhrase();return;}
+  if(e.ctrlKey&&k==='z'){e.preventDefault();undo();return;}
+  if(k in KM){e.preventDefault();if(restMode)addNote(0,true,false);else if(percMode)addNote(KM[k],false,true);else addNote(KM[k],false,false);}
+  else if(e.key==='Delete'){e.preventDefault();delSel();}
+  else if(e.key==='Backspace'){e.preventDefault();removeNote();}
+  else if(e.key===' '){e.preventDefault();playing?stop():play();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();curCol=Math.max(0,curCol-1);drawStave();updS();}
+  else if(e.key==='ArrowRight'){e.preventDefault();curCol++;drawStave();updS();scrollTo();}
+});
+
+// ---- TOOLBAR BUTTONS ----
+document.getElementById('br').addEventListener('click',()=>{stop();curCol=0;drawStave();updS();});
+document.getElementById('bp').addEventListener('click',()=>playing?stop():play());
+document.getElementById('bs').addEventListener('click',stop);
+
+document.getElementById('mode-note').addEventListener('click',()=>{
+  restMode=false; percMode=false; selMode=false;
+  document.getElementById('mode-note').classList.add('active');
+  document.getElementById('mode-rest').classList.remove('active');
+  document.getElementById('mode-perc').classList.remove('active');
+  document.getElementById('mode-sel').classList.remove('active');
+  cv.classList.remove('sel'); updS();
+});
+document.getElementById('mode-rest').addEventListener('click',()=>{
+  restMode=true; percMode=false; selMode=false;
+  document.getElementById('mode-rest').classList.add('active');
+  document.getElementById('mode-note').classList.remove('active');
+  document.getElementById('mode-perc').classList.remove('active');
+  document.getElementById('mode-sel').classList.remove('active');
+  cv.classList.remove('sel'); updS();
+});
+document.getElementById('mode-perc').addEventListener('click',()=>{
+  percMode=true; restMode=false; selMode=false;
+  document.getElementById('mode-perc').classList.add('active');
+  document.getElementById('mode-note').classList.remove('active');
+  document.getElementById('mode-rest').classList.remove('active');
+  document.getElementById('mode-sel').classList.remove('active');
+  cv.classList.remove('sel'); updS();
+});
+document.getElementById('mode-sel').addEventListener('click',()=>{
+  selMode=true; restMode=false; percMode=false;
+  document.getElementById('mode-sel').classList.add('active');
+  document.getElementById('mode-note').classList.remove('active');
+  document.getElementById('mode-rest').classList.remove('active');
+  document.getElementById('mode-perc').classList.remove('active');
+  cv.classList.add('sel'); updS();
+});
+
+document.querySelectorAll('.db[data-dur]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.db[data-dur]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    durB=parseFloat(btn.dataset.dur);
+    if(selIdx>=0){saveU();notes[selIdx].b=durB;refreshAll();setS('DURATION CHANGED');}
+    else updS();
+  });
+});
+document.getElementById('dot-btn').addEventListener('click',()=>{
+  dotted=!dotted;
+  document.getElementById('dot-btn').classList.toggle('active',dotted);
+  if(selIdx>=0){saveU();notes[selIdx].dot=dotted;refreshAll();setS(dotted?'NOTE DOTTED':'DOT REMOVED');}
+  else updS();
+});
+
+document.getElementById('btu').addEventListener('click',transposeUp);
+document.getElementById('btd').addEventListener('click',transposeDown);
+document.getElementById('btl').addEventListener('click',()=>durShift(-1));
+document.getElementById('btr').addEventListener('click',()=>durShift(+1));
+document.getElementById('bdel').addEventListener('click',delSel);
+document.getElementById('brem').addEventListener('click',removeNote);
+document.getElementById('bund').addEventListener('click',undo);
+document.getElementById('bclr').addEventListener('click',clearAll);
+document.getElementById('bcopy').addEventListener('click',copyPhrase);
+document.getElementById('bpaste').addEventListener('click',pastePhrase);
+document.getElementById('bsave').addEventListener('click',saveFile);
+document.getElementById('bload').addEventListener('click',()=>document.getElementById('fload').click());
+document.getElementById('fload').addEventListener('change',e=>{loadFile(e.target.files[0]); e.target.value='';});
+document.getElementById('bman').addEventListener('click',()=>document.getElementById('manual').classList.add('open'));
+document.getElementById('bmanclose').addEventListener('click',()=>document.getElementById('manual').classList.remove('open'));
+document.getElementById('manual').addEventListener('click',e=>{if(e.target===document.getElementById('manual'))document.getElementById('manual').classList.remove('open');});;
+
+// ---- OUTPUT PANEL ----
+document.getElementById('bcode').addEventListener('click',()=>{
+  outOpen=!outOpen;
+  document.getElementById('op').classList.toggle('open',outOpen);
+  document.getElementById('bcode').classList.toggle('active',outOpen);
+  if(outOpen) refOut();
+});
+const TAB_MAP={bf:'beep-full',bs:'beep-step',df:'data-full',ds:'data-step',mf:'mc-full',ms:'mc-step'};
+Object.keys(TAB_MAP).forEach(t=>{
+  document.getElementById('tab-'+t).addEventListener('click',()=>{
+    outMode=TAB_MAP[t];
+    Object.keys(TAB_MAP).forEach(x=>document.getElementById('tab-'+x).classList.toggle('active',x===t));
+    refOut();
+  });
+});
+
+// ---- EXPORT ----
+let copyMode=false;
+document.getElementById('bcp').addEventListener('click',()=>{copyMode=true;openX(outMode);});
+document.getElementById('bxbf').addEventListener('click',()=>{copyMode=false;openX('beep-full');});
+document.getElementById('bxbs').addEventListener('click',()=>{copyMode=false;openX('beep-step');});
+document.getElementById('bxdf').addEventListener('click',()=>{copyMode=false;openX('data-full');});
+document.getElementById('bxds').addEventListener('click',()=>{copyMode=false;openX('data-step');});
+document.getElementById('bxmf').addEventListener('click',()=>{copyMode=false;openX('mc-full');});
+document.getElementById('bxms').addEventListener('click',()=>{copyMode=false;openX('mc-step');});
+function openX(fmt){document.getElementById('xfmt').value=fmt;document.getElementById('xd').classList.add('open');}
+document.getElementById('xcan').addEventListener('click',()=>{copyMode=false;document.getElementById('xd').classList.remove('open');});
+document.getElementById('xcon').addEventListener('click',()=>{
+  const sl=parseInt(document.getElementById('xsl').value)||9000;
+  const ls=parseInt(document.getElementById('xls').value)||10;
+  const fmt=document.getElementById('xfmt').value;
+  outMode=fmt;
+  const revMap=Object.fromEntries(Object.entries(TAB_MAP).map(([k,v])=>[v,k]));
+  Object.keys(TAB_MAP).forEach(t=>document.getElementById('tab-'+t).classList.toggle('active',TAB_MAP[t]===fmt));
+  const code=genCode(fmt,sl,ls);
+  document.getElementById('oc').textContent=code;
+  document.getElementById('xd').classList.remove('open');
+  if(copyMode){
+    navigator.clipboard.writeText(code).then(()=>setS('COPIED — LINE '+sl+', STEP '+ls));
+    copyMode=false;
+  } else {
+    setS('EXPORTED '+fmt.toUpperCase());
+  }
+});
+
+// ---- CODE GENERATION ----
+function dSecs(b,dot){return b*(dot?1.5:1)*BEAT;}
+
+function genCode(fmt,sl,ls){
+  if(fmt==='beep-full') return genBeepFull(sl,ls);
+  if(fmt==='beep-step') return genBeepStep(sl,ls);
+  if(fmt==='data-full') return genDataFull(sl,ls);
+  if(fmt==='data-step') return genDataStep(sl,ls);
+  if(fmt==='mc-full')   return genMcFull(sl,ls);
+  if(fmt==='mc-step')   return genMcStep(sl,ls);
+  return 'REM UNKNOWN FORMAT';
+}
+
+function genBeepFull(sl,ls){
+  if(!notes.length) return 'REM NO NOTES';
+  let ln=sl, out='';
+  notes.forEach(n=>{
+    const d=dSecs(n.b,n.dot).toFixed(4);
+    if(n.isPerc){
+      const pn=percN(n.m);
+      out+=ln+' OUT 254,'+pn+': OUT 254,'+(pn+16)+'\n';
+    } else if(n.isRest){
+      const f=Math.max(1,Math.round(parseFloat(d)*50));out+=ln+' PAUSE '+f+'\n';
+    } else {
+      out+=ln+' BEEP '+d+','+beepP(n.m)+'\n';
+    }
+    ln+=ls;
+  });
+  return out;
+}
+
+function genBeepStep(sl,ls){
+  // One-note-per-GOSUB BASIC player.
+  // Caller sets p=0 then calls GO SUB entry each game loop frame.
+  // When p >= total notes the subroutine just RETURNs (tune finished).
+  // Uses computed GO TO to jump to the note for the current value of p.
+  if(!notes.length) return 'REM NO NOTES';
+  const total=notes.length;
+
+  // Layout:
+  //  sl+0*ls : REM header
+  //  sl+1*ls : entry — IF p>=total THEN RETURN
+  //  sl+2*ls : GO TO sl+4*ls + p*ls  (jump to note p)
+  //  sl+3*ls : (pad — never reached, keeps arithmetic simple)
+  //  sl+4*ls : note 0
+  //  sl+5*ls : note 1
+  //  ...
+  //  sl+(4+total)*ls : LET p=p+1: RETURN
+
+  let ln=sl, out='';
+  const entry=sl+ls;
+  const jump=sl+2*ls;
+  const noteBase=sl+4*ls;
+  const ret=sl+(4+total)*ls;
+
+  out+=ln+' REM BEEP STEP: LET p=0: GO SUB '+entry+' each frame\n'; ln+=ls;
+  out+=ln+' IF p>='+total+' THEN RETURN\n'; ln+=ls;
+  out+=ln+' GO TO '+noteBase+'+p*'+ls+'\n'; ln+=ls;
+  out+=ln+' REM (notes follow)\n'; ln+=ls;
+
+  notes.forEach(n=>{
+    const d=dSecs(n.b,n.dot).toFixed(4);
+    if(n.isPerc){
+      const pn=percN(n.m);
+      out+=ln+' OUT 254,'+pn+': OUT 254,'+(pn+16)+': GO TO '+ret+'\n';
+    } else if(n.isRest){
+      const f=Math.max(1,Math.round(parseFloat(d)*50));
+      out+=ln+' PAUSE '+f+': GO TO '+ret+'\n';
+    } else {
+      out+=ln+' BEEP '+d+','+beepP(n.m)+': GO TO '+ret+'\n';
+    }
+    ln+=ls;
+  });
+  out+=ln+' LET p=p+1: RETURN\n';
+  return out;
+}
+
+function genMcFull(sl,ls){
+  // BASIC loader that POKEs Z80 machine code into memory and plays it.
+  // ROM BEEPER at 0x03B5:
+  //   HL = tone period (437500 / freq_hz)
+  //   DE = number of half-cycles (freq_hz * 2 * duration_secs)
+  // Rests: LD B,frames / HALT / DJNZ -2 (0xFE)
+  // End: RET (0xC9)
+
+  if(!notes.length) return 'REM NO NOTES';
+
+  const ADDR=32768;
+  let bytes=[];
+  notes.forEach(n=>{
+    const s=dSecs(n.b,n.dot);
+    if(n.isPerc){
+      const pn=percN(n.m);
+      // OUT (254), pn  : OUT 254,pn+16
+      // OUT (n): LD A,val / OUT (0xFE),A
+      bytes.push(0x3E,pn,    0xD3,0xFE);  // LD A,pn : OUT (0xFE),A
+      bytes.push(0x3E,pn+16, 0xD3,0xFE);  // LD A,pn+16 : OUT (0xFE),A
+    } else if(n.isRest){
+      const fr=Math.max(1,Math.min(255,Math.round(s*50)));
+      // LD B,fr  HALT  DJNZ -2
+      bytes.push(0x06,fr, 0x76, 0x10,0xFE);
+    } else {
+      const freq=mFreq(n.m);
+      const per=Math.max(1,Math.min(65535,Math.round(437500/freq)));
+      const halfCyc=Math.max(1,Math.min(65535,Math.round(freq*2*s)));
+      // LD HL,per  LD DE,halfCyc  CALL 0x03B5
+      bytes.push(0x21,per&0xFF,(per>>8)&0xFF);
+      bytes.push(0x11,halfCyc&0xFF,(halfCyc>>8)&0xFF);
+      bytes.push(0xCD,0xB5,0x03);
+    }
+  });
+  bytes.push(0xC9); // RET
+
+  // Pack into DATA lines (10 bytes each)
+  const PL=10;
+  let dls=[];
+  for(let i=0;i<bytes.length;i+=PL) dls.push(bytes.slice(i,i+PL).join(','));
+
+  // Line numbers
+  let ln=sl;
+  const L={};
+  L.rem=ln;  ln+=ls;  // REM header
+  L.let=ln;  ln+=ls;  // LET a=ADDR
+  L.rd=ln;   ln+=ls;  // READ b
+  L.ck=ln;   ln+=ls;  // IF b=65535 THEN GO TO L.go
+  L.pk=ln;   ln+=ls;  // POKE a,b: LET a=a+1: GO TO L.rd
+  L.go=ln;   ln+=ls;  // RANDOMIZE USR ADDR
+  L.st=ln;   ln+=ls;  // STOP
+  const dStart=ln;
+
+  let out='';
+  out+=`${L.rem} REM MACHINE CODE MUSIC PLAYER (${bytes.length} bytes at ${ADDR})\n`;
+  out+=`${L.let} LET a=${ADDR}\n`;
+  out+=`${L.rd} READ b\n`;
+  out+=`${L.ck} IF b=65535 THEN GO TO ${L.go}\n`;
+  out+=`${L.pk} POKE a,b: LET a=a+1: GO TO ${L.rd}\n`;
+  out+=`${L.go} RANDOMIZE USR ${ADDR}\n`;
+  out+=`${L.st} STOP\n`;
+  let dl=dStart;
+  dls.forEach(d=>{out+=`${dl} DATA ${d}\n`;dl+=ls;});
+  out+=`${dl} DATA 65535\n`;
+  return out;
+}
+
+function genMcStep(sl,ls){
+  // STEP PLAYER: call RANDOMIZE USR 32768 once per game loop iteration.
+  // Each call plays exactly one note or rest, then returns immediately.
+  // Check PEEK 32816 — when it equals 1, the tune has finished.
+  // Call RANDOMIZE USR 32768 again (after re-init) to loop the tune.
+  //
+  // Player machine code (~54 bytes):
+  //   LD HL,(32814)  ; load pointer
+  //   LD A,(HL)      ; read type byte
+  //   INC HL
+  //   CP 0xFF        ; sentinel?
+  //   JR NZ,+2
+  //   JR done        ; -> done handler
+  //   LD E,(HL) INC HL
+  //   LD D,(HL) INC HL  -> DE = param1
+  //   LD C,(HL) INC HL
+  //   LD B,(HL) INC HL  -> BC = param2
+  //   LD (32814),HL
+  //   CP 1           ; rest?
+  //   JR Z, rest
+  //   CP 2           ; perc?
+  //   JR Z, perc
+  //   LD H,B / LD L,C  -> HL = period
+  //   CALL 0x03B5
+  //   RET
+  //   --- rest ---
+  //   HALT / DEC DE / LD A,D / OR E / JR NZ,-6 / RET
+  //   --- perc ---
+  //   LD A,E / OUT (0xFE),A   (pn)
+  //   LD A,C / OUT (0xFE),A   (pn+16)
+  //   RET
+  //   --- done ---
+  //   LD A,1 / LD (32816),A / RET
+
+  if(!notes.length) return 'REM NO NOTES';
+
+  const ADDR     = 32768;
+  const PTR_ADDR = 32814;
+  const DONE_ADDR= 32816;
+  const DATA_ADDR= 32817;
+
+  const p0 = PTR_ADDR  & 0xFF, p1 = (PTR_ADDR  >> 8) & 0xFF;
+  const d0 = DONE_ADDR & 0xFF, d1 = (DONE_ADDR >> 8) & 0xFF;
+
+  // Build player bytecode with labelled offsets
+  // Layout:
+  //  0: LD HL,(PTR)          4 bytes
+  //  4: LD A,(HL)            1
+  //  5: INC HL               1
+  //  6: CP 0xFF              2
+  //  8: JR NZ,+2 -> 12       2
+  // 10: JR -> DONE           2   (forward ref, patch later)
+  // 12: LD E,(HL)/INC HL     2
+  // 14: LD D,(HL)/INC HL     2
+  // 16: LD C,(HL)/INC HL     2
+  // 18: LD B,(HL)/INC HL     2
+  // 20: LD (PTR),HL          4
+  // 24: CP 1                 2   rest?
+  // 26: JR Z -> REST         2   (forward ref)
+  // 28: CP 2                 2   perc?
+  // 30: JR Z -> PERC         2   (forward ref)
+  // 32: LD H,B               1
+  // 33: LD L,C               1
+  // 34: CALL 0x03B5          3
+  // 37: RET                  1   = 38 bytes so far
+  // 38: HALT (REST)          1
+  // 39: DEC DE               1
+  // 40: LD A,D               1
+  // 41: OR E                 1
+  // 42: JR NZ,-6 -> 38       2
+  // 44: RET                  1   = 45
+  // 45: LD A,E (PERC)        1
+  // 46: OUT (0xFE),A         2
+  // 48: LD A,C               1
+  // 49: OUT (0xFE),A         2
+  // 51: RET                  1   = 52
+  // 52: LD A,1 (DONE)        2
+  // 54: LD (DONE),A          4  -- wait DONE_ADDR is 3-byte LD (nn),A = 0x32,lo,hi = 3 bytes
+  // 52: LD A,1               2
+  // 54: LD (DONE_ADDR),A     3
+  // 57: RET                  1   = 58 bytes total
+
+  const OFF_REST = 38;
+  const OFF_PERC = 45;
+  const OFF_DONE = 52;
+
+  const playerBytes = [
+    // 0
+    0xED,0x6B,p0,p1,        // LD HL,(PTR_ADDR)
+    // 4
+    0x7E,                   // LD A,(HL)
+    // 5
+    0x23,                   // INC HL
+    // 6
+    0xFE,0xFF,              // CP 0xFF
+    // 8
+    0x20,0x02,              // JR NZ,+2 -> 12
+    // 10
+    0x18,(OFF_DONE-12)&0xFF,// JR -> DONE (relative from 12)
+    // 12
+    0x5E,0x23,              // LD E,(HL) / INC HL
+    // 14
+    0x56,0x23,              // LD D,(HL) / INC HL
+    // 16
+    0x4E,0x23,              // LD C,(HL) / INC HL
+    // 18
+    0x46,0x23,              // LD B,(HL) / INC HL
+    // 20
+    0xED,0x63,p0,p1,        // LD (PTR_ADDR),HL
+    // 24
+    0xFE,0x01,              // CP 1  (rest?)
+    // 26
+    0x28,(OFF_REST-28)&0xFF,// JR Z -> REST
+    // 28
+    0xFE,0x02,              // CP 2  (perc?)
+    // 30
+    0x28,(OFF_PERC-32)&0xFF,// JR Z -> PERC
+    // 32
+    0x60,                   // LD H,B
+    // 33
+    0x69,                   // LD L,C
+    // 34
+    0xCD,0xB5,0x03,         // CALL 0x03B5
+    // 37
+    0xC9,                   // RET
+    // 38 = OFF_REST
+    0x76,                   // HALT
+    // 39
+    0x1B,                   // DEC DE
+    // 40
+    0x7A,                   // LD A,D
+    // 41
+    0xB3,                   // OR E
+    // 42
+    0x20,(OFF_REST-44)&0xFF,// JR NZ -> REST (relative from 44: -6)
+    // 44
+    0xC9,                   // RET
+    // 45 = OFF_PERC
+    0x7B,                   // LD A,E  (pn lo byte)
+    // 46
+    0xD3,0xFE,              // OUT (0xFE),A
+    // 48
+    0x79,                   // LD A,C  (pn+16 lo byte)
+    // 49
+    0xD3,0xFE,              // OUT (0xFE),A
+    // 51
+    0xC9,                   // RET
+    // 52 = OFF_DONE
+    0x3E,0x01,              // LD A,1
+    // 54
+    0x32,d0,d1,             // LD (DONE_ADDR),A
+    // 57
+    0xC9,                   // RET
+    // 58 bytes total
+  ];
+  if(playerBytes.length !== 58) console.warn('Player length wrong:',playerBytes.length,'expected 58');
+
+  // Update memory map to match new player size
+  // PTR_ADDR = ADDR+playerBytes.length = 32768+58 = 32826
+  // But we hardcoded PTR_ADDR=32814 above — recalculate with actual size
+  // Since playerBytes references PTR_ADDR and DONE_ADDR which were set before
+  // we know the size, we need to just accept the layout: player ends at 32768+58=32826,
+  // ptr at 32826, done at 32828, data at 32829.
+  // Rebuild with corrected addresses:
+  const ACTUAL_PLAYER_LEN = 58;
+  const PTR2  = ADDR + ACTUAL_PLAYER_LEN;       // 32826
+  const DONE2 = PTR2 + 2;                        // 32828
+  const DATA2 = DONE2 + 1;                       // 32829
+  const pp0=PTR2&0xFF, pp1=(PTR2>>8)&0xFF;
+  const dd0=DONE2&0xFF, dd1=(DONE2>>8)&0xFF;
+
+  const finalPlayerBytes = [
+    0xED,0x6B,pp0,pp1,
+    0x7E, 0x23,
+    0xFE,0xFF,
+    0x20,0x02,
+    0x18,(OFF_DONE-12)&0xFF,
+    0x5E,0x23, 0x56,0x23, 0x4E,0x23, 0x46,0x23,
+    0xED,0x63,pp0,pp1,
+    0xFE,0x01, 0x28,(OFF_REST-28)&0xFF,
+    0xFE,0x02, 0x28,(OFF_PERC-32)&0xFF,
+    0x60, 0x69, 0xCD,0xB5,0x03, 0xC9,
+    0x76, 0x1B, 0x7A, 0xB3, 0x20,(OFF_REST-44)&0xFF, 0xC9,
+    0x7B, 0xD3,0xFE, 0x79, 0xD3,0xFE, 0xC9,
+    0x3E,0x01, 0x32,dd0,dd1, 0xC9,
+  ];
+  if(finalPlayerBytes.length !== ACTUAL_PLAYER_LEN)
+    console.warn('Final player wrong:',finalPlayerBytes.length);
+
+  // Build note data records (5 bytes each)
+  let noteData = [];
+  notes.forEach(n => {
+    const s = dSecs(n.b, n.dot);
+    if(n.isPerc){
+      // Percussion: emit as two back-to-back OUT 254 bytes via type=2 record
+      // We repurpose a rest-length record of ~1 frame but precede it with a
+      // perc marker. Simplest: encode as type=2, DE=pn, BC=pn+16
+      const pn = percN(n.m);
+      noteData.push(2, pn&0xFF, 0, (pn+16)&0xFF, 0);
+    } else if(n.isRest){
+      const fr = Math.max(1, Math.min(65535, Math.round(s * 50)));
+      noteData.push(1, fr&0xFF, (fr>>8)&0xFF, 0, 0);
+    } else {
+      const freq    = mFreq(n.m);
+      const per     = Math.max(1, Math.min(65535, Math.round(437500 / freq)));
+      const halfCyc = Math.max(1, Math.min(65535, Math.round(freq * 2 * s)));
+      noteData.push(0, halfCyc&0xFF, (halfCyc>>8)&0xFF, per&0xFF, (per>>8)&0xFF);
+    }
+  });
+  noteData.push(0xFF); // sentinel
+
+  // Pointer init value = DATA2
+  const ptrInitLo = DATA2 & 0xFF, ptrInitHi = (DATA2>>8) & 0xFF;
+
+  // All bytes: player + ptr_lo + ptr_hi + done(0) + note data
+  const allBytes = [...finalPlayerBytes, ptrInitLo, ptrInitHi, 0, ...noteData];
+
+  // Pack into BASIC DATA lines (10 bytes per line)
+  const PL = 10;
+  let dls = [];
+  for(let i=0; i<allBytes.length; i+=PL)
+    dls.push(allBytes.slice(i,i+PL).join(','));
+
+  // Calculate BASIC line numbers
+  let ln = sl;
+  const L = {};
+  L.rem  = ln; ln+=ls;  // REM
+  L.init = ln; ln+=ls;  // REM init section
+  L.let  = ln; ln+=ls;  // LET a=ADDR
+  L.rd   = ln; ln+=ls;  // READ b
+  L.ck   = ln; ln+=ls;  // IF b=65535 THEN ...
+  L.pk   = ln; ln+=ls;  // POKE a,b: LET a=a+1: GO TO rd
+  L.go   = ln; ln+=ls;  // GO TO main
+  L.main = ln; ln+=ls;  // REM main loop
+  L.done = ln; ln+=ls;  // IF PEEK done=1 THEN STOP
+  L.play = ln; ln+=ls;  // RANDOMIZE USR ADDR
+  L.game = ln; ln+=ls;  // REM ** game code here **
+  L.loop = ln; ln+=ls;  // GO TO done-check
+  L.stop = ln; ln+=ls;  // STOP
+  const dataStart = ln;
+
+  let out = '';
+  out += L.rem  + ' REM STEP MUSIC PLAYER (' + allBytes.length + ' bytes at ' + ADDR + ')\n';
+  out += L.init + ' REM --- INIT: run once to load player ---\n';
+  out += L.let  + ' LET a=' + ADDR + '\n';
+  out += L.rd   + ' READ b\n';
+  out += L.ck   + ' IF b=65535 THEN GO TO ' + L.go + '\n';
+  out += L.pk   + ' POKE a,b: LET a=a+1: GO TO ' + L.rd + '\n';
+  out += L.go   + ' GO TO ' + L.main + '\n';
+  out += L.main + ' REM --- MAIN LOOP ---\n';
+  out += L.done + ' IF PEEK ' + DONE2 + '=1 THEN GO TO ' + L.stop + '\n';
+  out += L.play + ' RANDOMIZE USR ' + ADDR + '\n';
+  out += L.game + ' REM ** INSERT GAME CODE HERE **\n';
+  out += L.loop + ' GO TO ' + L.done + '\n';
+  out += L.stop + ' STOP\n';
+  let dl = dataStart;
+  dls.forEach(d => { out += dl + ' DATA ' + d + '\n'; dl += ls; });
+  out += dl + ' DATA 65535\n';
+  return out;
+}
+
+function genDataFull(sl,ls){
+  if(!notes.length) return 'REM NO NOTES';
+  const pack=6;
+  let dls=[], buf=[];
+  notes.forEach((n,i)=>{
+    const d=dSecs(n.b,n.dot).toFixed(4);
+    // p=9999 -> rest, p=8888+n -> perc (n=2..16), else beep pitch
+    const p=n.isPerc?(8888+percN(n.m)):n.isRest?9999:beepP(n.m);
+    buf.push(d+','+p);
+    if(buf.length===pack||i===notes.length-1){dls.push(buf.join(','));buf=[];}
+  });
+
+  // Line layout
+  let ln=sl;
+  const hdr=ln; ln+=ls;
+  const gsb=ln; ln+=ls;
+  const stp=ln; ln+=ls;
+  const dStart=ln;
+  const dCount=dls.length+1; // +1 sentinel
+  const pStart=dStart+dCount*ls;
+
+  let pl=pStart;
+  const L={};
+  L.rst=pl;pl+=ls; L.rd=pl;pl+=ls; L.end=pl;pl+=ls;
+  L.rst2=pl;pl+=ls; L.pc=pl;pl+=ls; L.bp=pl;pl+=ls; L.lp=pl;pl+=ls; L.ret=pl;
+
+  let out='';
+  out+=`${hdr} REM ZX SPECTRUM MUSIC PLAYER\n`;
+  out+=`${gsb} GO SUB ${L.rst}\n`;
+  out+=`${stp} STOP\n`;
+  let dl=dStart;
+  dls.forEach(d=>{out+=`${dl} DATA ${d}\n`;dl+=ls;});
+  out+=`${dl} DATA 0,0\n`;
+  out+=`${L.rst} RESTORE ${dStart}\n`;
+  out+=`${L.rd} READ d,p\n`;
+  out+=`${L.end} IF d=0 THEN GO TO ${L.ret}\n`;
+  out+=`${L.rst2} IF p=9999 THEN PAUSE INT (d*50): GO TO ${L.rd}\n`;
+  out+=`${L.pc} IF p>=8888 THEN LET n=p-8888: OUT 254,n: OUT 254,n+16: GO TO ${L.rd}\n`;
+  out+=`${L.bp} BEEP d,p\n`;
+  out+=`${L.lp} GO TO ${L.rd}\n`;
+  out+=`${L.ret} RETURN\n`;
+  return out;
+}
+
+function genDataStep(sl,ls){
+  // DATA STEP: same DATA format as DATA FULL but plays one note per GOSUB call.
+  // Caller: LET p=0: RESTORE dataStart
+  // Then each game frame: GO SUB entry
+  // entry: reads next d,p pair, plays it, increments pointer, RETURNs.
+  // When sentinel (d=0) is read, resets and RETURNs (tune done for this frame).
+  if(!notes.length) return 'REM NO NOTES';
+  const pack=6;
+  let dls=[], buf=[];
+  notes.forEach((n,i)=>{
+    const d=dSecs(n.b,n.dot).toFixed(4);
+    const p=n.isPerc?(8888+percN(n.m)):n.isRest?9999:beepP(n.m);
+    buf.push(d+','+p);
+    if(buf.length===pack||i===notes.length-1){dls.push(buf.join(','));buf=[];}
+  });
+
+  let ln=sl;
+  const hdr=ln;  ln+=ls;
+  const init=ln; ln+=ls;  // LET p=0: RESTORE dStart: GO SUB entry
+  const stp=ln;  ln+=ls;  // STOP
+  const dStart=ln;
+  const dCount=dls.length+1;
+  const pStart=dStart+dCount*ls;
+
+  let pl=pStart;
+  const L={};
+  L.entry=pl; pl+=ls;  // READ d,p
+  L.end=pl;   pl+=ls;  // IF d=0 THEN RESTORE dStart: RETURN  (tune finished)
+  L.rst=pl;   pl+=ls;  // IF p=9999 THEN PAUSE: RETURN
+  L.pc=pl;    pl+=ls;  // IF p>=8888 THEN OUT: RETURN
+  L.bp=pl;    pl+=ls;  // BEEP d,p
+  L.ret=pl;            // RETURN
+
+  let out='';
+  out+=`${hdr} REM DATA STEP: each frame GO SUB ${L.entry}\n`;
+  out+=`${init} RESTORE ${dStart}: GO SUB ${L.entry}: STOP\n`;
+  out+=`${stp} STOP\n`;
+  let dl=dStart;
+  dls.forEach(d=>{out+=`${dl} DATA ${d}\n`;dl+=ls;});
+  out+=`${dl} DATA 0,0\n`;
+  out+=`${L.entry} READ d,p\n`;
+  out+=`${L.end} IF d=0 THEN RESTORE ${dStart}: RETURN\n`;
+  out+=`${L.rst} IF p=9999 THEN PAUSE INT (d*50): RETURN\n`;
+  out+=`${L.pc} IF p>=8888 THEN LET n=p-8888: OUT 254,n: OUT 254,n+16: RETURN\n`;
+  out+=`${L.bp} BEEP d,p\n`;
+  out+=`${L.ret} RETURN\n`;
+  return out;
+}
+function refOut(){
+  if(!outOpen) return;
+  document.getElementById('nc').textContent=notes.length+' NOTES';
+  document.getElementById('oc').textContent=genCode(outMode,9000,10);
+}
+function refreshAll(){drawStave();drawPiano();refOut();updS();}
+function updS(){
+  const dn=DURS.find(d=>d.b===durB)?.n||'?';
+  document.getElementById('scur').textContent='CURSOR: '+curCol;
+  document.getElementById('sdur').textContent='DUR: '+dn+(dotted?'.':'');
+  document.getElementById('smod').textContent='MODE: '+(percMode?'PERC':restMode?'REST':selMode?'SELECT':'NOTE');
+}
+function setS(m){document.getElementById('smsg').textContent=m;}
+
+function scrollTo(col){
+  const tx=SL+(col!==undefined?col:curCol)*CW;
+  const vis=ss.clientWidth, sl=ss.scrollLeft;
+  if(tx<sl+SL+20) ss.scrollLeft=Math.max(0,tx-SL-20);
+  else if(tx>sl+vis-CW*2) ss.scrollLeft=tx-vis+CW*3;
+}
+
+// ---- INIT ----
+window.addEventListener('resize',()=>{drawStave();drawPiano();});
+pc.style.height=pc.style.minHeight=(PKH+4)+'px';
+refreshAll();
+setS('READY \u2014 CLICK STAVE OR PIANO TO PLACE NOTES \u00B7 DRAG TO REPITCH');
+</script>
+</body>
+</html>
